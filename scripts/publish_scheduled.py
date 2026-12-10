@@ -83,9 +83,10 @@ def update_index(event_dir, posts):
     path = Path(event_dir) / "posts" / "index.json"
     idx = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
     ids = {p["id"] for p in posts}
-    idx = [e for e in idx if e["id"] not in ids]
-    idx += [{k: _published(p).get(k) for k in INDEX_KEYS} for p in posts]
-    idx.sort(key=lambda e: parse_time(e["publishedAt"]), reverse=True)
+    # index.json 순서 = 노출 순서(작성 페이지에서 조정). 기존 순서는 두고 새 글만 맨 앞에.
+    new = sorted(({k: _published(p).get(k) for k in INDEX_KEYS} for p in posts),
+                 key=lambda e: parse_time(e["publishedAt"]), reverse=True)
+    idx = new + [e for e in idx if e["id"] not in ids]
     path.write_text(json.dumps(idx, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
