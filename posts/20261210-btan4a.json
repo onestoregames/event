@@ -1,10 +1,10 @@
 {
  "id": "20261210-btan4a",
  "lang": "ko",
- "title": "테스트",
+ "title": "상단 공지 테스트",
  "tags": [
-  "페이백",
   "쿠폰",
+  "공지",
   "이벤트"
  ],
  "start": "2026-12-10",
@@ -13,6 +13,6 @@
  "author": "ONE store 게임",
  "html": "<p><br></p><p></p><ul><li><span>이벤트 테스트 입니다.</span></li></ul><p><img src=\"https://onestoregames.github.io/event/img/20261210-btan4a/1.webp\" alt=\"\"><br></p><p></p>",
  "excerpt": "이벤트 테스트 입니다.",
- "updatedAt": "2026-12-10T11:43:00+09:00",
+ "updatedAt": "2026-12-10T16:34:26+09:00",
  "publishedAt": "2026-12-10T11:25:54+09:00"
 }
