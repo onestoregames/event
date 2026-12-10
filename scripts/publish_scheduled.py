@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ID_RE = re.compile(r"\d{8}-[a-z0-9]{6}")
+IMG_NAME_RE = re.compile(r"\d{1,3}\.(jpg|webp)")
 INDEX_KEYS = ("id", "lang", "title", "tags", "start", "end", "pinned", "author", "publishedAt", "updatedAt", "excerpt")
 
 
@@ -31,6 +32,9 @@ def load_queue(queue_dir):
     if not d.is_dir():
         return items, bad
     for f in sorted(d.glob("*.json")):
+        if f.is_symlink():  # 대기열은 작성자가 쓸 수 있다 — 링크로 러너의 다른 파일을 읽게 하지 않는다
+            bad += 1
+            continue
         try:
             p = json.loads(f.read_text(encoding="utf-8"))
             if not ID_RE.fullmatch(str(p.get("id", ""))) or f.stem != p["id"]:
@@ -52,14 +56,24 @@ def _published(p):
     return out
 
 
+def copy_images(src, dst):
+    """일반 파일 `<번호>.jpg|webp` 만 복사한다. 링크(폴더·파일)·하위 폴더·다른 이름은 건너뛴다.
+    링크를 따라가면 러너의 .git/config(토큰) 같은 파일이 공개 저장소로 복사될 수 있다."""
+    if src.is_symlink() or not src.is_dir():
+        return
+    for f in sorted(src.iterdir()):
+        if f.is_symlink() or not f.is_file() or not IMG_NAME_RE.fullmatch(f.name):
+            continue
+        dst.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(f, dst / f.name)
+
+
 def publish_one(p, queue_dir, event_dir):
     """새로 썼으면 True, 이미 공개돼 있으면 False."""
     target = Path(event_dir) / "posts" / f"{p['id']}.json"
     if target.exists():
         return False
-    src = Path(queue_dir) / "queue" / "img" / p["id"]
-    if src.is_dir():
-        shutil.copytree(src, Path(event_dir) / "img" / p["id"], dirs_exist_ok=True)
+    copy_images(Path(queue_dir) / "queue" / "img" / p["id"], Path(event_dir) / "img" / p["id"])
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(_published(p), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return True
@@ -91,10 +105,12 @@ def run_unqueue(queue_dir, ids):
         if not ID_RE.fullmatch(pid):
             continue
         f = Path(queue_dir) / "queue" / f"{pid}.json"
-        if f.exists():
+        if f.is_symlink() or f.exists():
             f.unlink()
         d = Path(queue_dir) / "queue" / "img" / pid
-        if d.is_dir():
+        if d.is_symlink():
+            d.unlink()  # 링크만 지운다(대상은 건드리지 않음)
+        elif d.is_dir():
             shutil.rmtree(d)
 
 

@@ -21,21 +21,26 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: event
+          persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: onestoregames/event-queue
           token: ${{ secrets.QUEUE_TOKEN }}
           path: queue
+          persist-credentials: false
       - name: publish due posts
         run: python3 event/scripts/publish_scheduled.py publish --queue queue --event event --ids-out ids.txt
       - name: push event
         id: push
         working-directory: event
+        env:
+          TOKEN: ${{ github.token }}
         run: |
           git add -A posts
           if [ -d img ]; then git add -A img; fi
           if git diff --cached --quiet; then echo "changed=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "publish scheduled posts"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
           git push -q origin HEAD:main
           echo "changed=1" >> "$GITHUB_OUTPUT"
       - name: request pages build
@@ -49,8 +54,11 @@ jobs:
         run: python3 event/scripts/publish_scheduled.py unqueue --queue queue --ids-file ids.txt
       - name: push queue
         working-directory: queue
+        env:
+          TOKEN: ${{ secrets.QUEUE_TOKEN }}
         run: |
           git add -A .
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "unqueue published posts"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
           git push -q origin HEAD:main
