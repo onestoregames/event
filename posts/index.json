@@ -1,5 +1,20 @@
 [
  {
+  "id": "20261210-kwjpzq",
+  "lang": "ko",
+  "title": "종료 이벤트 테스트",
+  "tags": [
+   "쿠폰"
+  ],
+  "start": "2026-12-08",
+  "end": "2026-12-09",
+  "pinned": true,
+  "author": "ONE store 게임",
+  "publishedAt": "2026-12-10T11:43:48+09:00",
+  "updatedAt": "2026-12-10T11:43:48+09:00",
+  "excerpt": "테스트"
+ },
+ {
   "id": "20261210-btan4a",
   "lang": "ko",
   "title": "테스트",
