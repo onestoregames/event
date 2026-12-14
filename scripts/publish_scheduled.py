@@ -10,12 +10,13 @@ import json
 import re
 import shutil
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ID_RE = re.compile(r"\d{8}-[a-z0-9]{6}")
 IMG_NAME_RE = re.compile(r"\d{1,3}\.(jpg|webp)")
-INDEX_KEYS = ("id", "lang", "title", "tags", "start", "end", "pinned", "author", "publishedAt", "updatedAt", "excerpt")
+INDEX_KEYS = ("id", "lang", "title", "tags", "start", "end", "pinned", "author", "publishedAt", "scheduledAt", "updatedAt", "excerpt")
+KST = timezone(timedelta(hours=9))
 
 
 def parse_time(s):
@@ -50,9 +51,11 @@ def due(items, now):
     return [p for p in items if parse_time(p["publishAt"]) <= now]
 
 
-def _published(p):
+def _published(p, now):
+    """공개 시각 = 실제로 옮긴 시각(KST), 예약 시각은 scheduledAt 으로 남긴다(작성 페이지가 둘 다 보여 줌)."""
     out = {k: v for k, v in p.items() if k != "publishAt"}
-    out["publishedAt"] = p["publishAt"]
+    out["publishedAt"] = now.astimezone(KST).isoformat(timespec="seconds")
+    out["scheduledAt"] = p["publishAt"]
     return out
 
 
@@ -68,24 +71,24 @@ def copy_images(src, dst):
         shutil.copyfile(f, dst / f.name)
 
 
-def publish_one(p, queue_dir, event_dir):
+def publish_one(p, queue_dir, event_dir, now):
     """새로 썼으면 True, 이미 공개돼 있으면 False."""
     target = Path(event_dir) / "posts" / f"{p['id']}.json"
     if target.exists():
         return False
     copy_images(Path(queue_dir) / "queue" / "img" / p["id"], Path(event_dir) / "img" / p["id"])
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(_published(p), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    target.write_text(json.dumps(_published(p, now), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return True
 
 
-def update_index(event_dir, posts):
+def update_index(event_dir, posts, now):
     path = Path(event_dir) / "posts" / "index.json"
     idx = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
     ids = {p["id"] for p in posts}
     # index.json 순서 = 노출 순서(작성 페이지에서 조정). 기존 순서는 두고 새 글만 맨 앞에.
-    new = sorted(({k: _published(p).get(k) for k in INDEX_KEYS} for p in posts),
-                 key=lambda e: parse_time(e["publishedAt"]), reverse=True)
+    new = sorted(({k: _published(p, now).get(k) for k in INDEX_KEYS} for p in posts),
+                 key=lambda e: parse_time(e["scheduledAt"]), reverse=True)
     idx = new + [e for e in idx if e["id"] not in ids]
     path.write_text(json.dumps(idx, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
@@ -95,9 +98,9 @@ def run_publish(queue_dir, event_dir, now):
     if bad:
         print(f"bad={bad}", file=sys.stderr)
     ready = due(items, now)
-    new = [p for p in ready if publish_one(p, queue_dir, event_dir)]
+    new = [p for p in ready if publish_one(p, queue_dir, event_dir, now)]
     if new:
-        update_index(event_dir, new)
+        update_index(event_dir, new, now)
     return [p["id"] for p in ready]  # 이미 공개돼 있던 것도 대기열에서 지워야 하므로 포함
 
 
